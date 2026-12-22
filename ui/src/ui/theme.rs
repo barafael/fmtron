@@ -92,7 +92,7 @@ fn apply(style: &mut Style) {
     v.window_stroke = Stroke::new(1.0, p.accent);
     v.extreme_bg_color = p.bg;
     v.faint_bg_color = p.stripe;
-    v.code_bg_color = p.hover;
+    v.code.bg_color = p.hover;
     v.hyperlink_color = p.accent;
     v.warn_fg_color = p.yellow;
     v.error_fg_color = p.red;

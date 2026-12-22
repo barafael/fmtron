@@ -45,5 +45,5 @@ name = "fmtron"
 required-features = ["cli"]
 
 [dev-dependencies]
-fs-walk = "0.2"
+fs-walk = "0.3"
 indoc = "2.0.8"
