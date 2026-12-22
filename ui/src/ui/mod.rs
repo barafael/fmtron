@@ -148,7 +148,7 @@ fn form(state: &mut State, ui: &mut Ui) -> Option<Command> {
                 match set {
                     Some(_) if selected && editing.is_some() => {
                         let edit = editing.as_mut().expect("checked");
-                        edit_done = edit_field(edit, ui);
+                        edit_done = edit_field(edit, name.id, ui);
                     }
                     Some(Value::Number(n)) => {
                         let value = ui.add(
@@ -160,7 +160,7 @@ fn form(state: &mut State, ui: &mut Ui) -> Option<Command> {
                         }
                     }
                     Some(Value::Choice(current)) => {
-                        if let Some(new) = choice_widget(field, &current, ui) {
+                        if let Some(new) = choice_widget(field, &current, name.id, ui) {
                             out = Some(Command::Set(field, Some(new)));
                         }
                     }
@@ -201,12 +201,12 @@ fn form(state: &mut State, ui: &mut Ui) -> Option<Command> {
 
 /// The text field of a value being typed. `Some(true)` when Enter commits
 /// it, `Some(false)` when it is abandoned (Escape, or focus elsewhere).
-fn edit_field(edit: &mut Editing, ui: &mut Ui) -> Option<bool> {
+fn edit_field(edit: &mut Editing, label_id: egui::Id, ui: &mut Ui) -> Option<bool> {
     let output = TextEdit::singleline(&mut edit.text)
         .font(TextStyle::Monospace)
         .desired_width(72.0)
         .show(ui);
-    let response = output.response;
+    let response = output.response.response.clone().labelled_by(label_id);
     if std::mem::take(&mut edit.fresh) {
         response.request_focus();
         let mut state = output.state;
@@ -222,7 +222,7 @@ fn edit_field(edit: &mut Editing, ui: &mut Ui) -> Option<bool> {
 }
 
 /// The drop-down of a choice field; `Some` when another choice is picked.
-fn choice_widget(field: Field, current: &str, ui: &mut Ui) -> Option<Value> {
+fn choice_widget(field: Field, current: &str, label_id: egui::Id, ui: &mut Ui) -> Option<Value> {
     let Kind::Choice(choices) = field.kind() else {
         return None;
     };
@@ -230,7 +230,7 @@ fn choice_widget(field: Field, current: &str, ui: &mut Ui) -> Option<Value> {
     // Flush with the numbers in the column above and below.
     let padding = ui.spacing().button_padding;
     ui.spacing_mut().button_padding.x = 0.0;
-    egui::ComboBox::from_id_salt(field.name())
+    let response = egui::ComboBox::from_id_salt(field.name())
         .selected_text(RichText::new(current).monospace().color(theme::P.strong))
         .show_ui(ui, |ui| {
             for &choice in choices {
@@ -241,7 +241,9 @@ fn choice_widget(field: Field, current: &str, ui: &mut Ui) -> Option<Value> {
                     chosen = Some(Value::Choice(choice.to_string()));
                 }
             }
-        });
+        })
+        .response;
+    response.labelled_by(label_id);
     ui.spacing_mut().button_padding = padding;
     chosen
 }
@@ -326,15 +328,19 @@ fn divider(ui: &Ui) {
 }
 
 /// A pane title with a note at the right.
-fn section(ui: &mut Ui, title: &str, note: &str, note_color: egui::Color32) {
+fn section(ui: &mut Ui, title: &str, note: &str, note_color: egui::Color32) -> egui::Response {
     let p = &theme::P;
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(title).color(p.label).strong());
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(RichText::new(note).color(note_color).small());
-        });
-    });
+    let title = ui
+        .horizontal(|ui| {
+            let title = ui.label(RichText::new(title).color(p.label).strong());
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(RichText::new(note).color(note_color).small());
+            });
+            title
+        })
+        .inner;
     ui.separator();
+    title
 }
 
 /// The sample formatted with the settings, and the file's text.
@@ -342,7 +348,7 @@ fn panes(state: &mut State, ui: &mut Ui) {
     let p = &theme::P;
     let config = state.doc.config();
     let half = (ui.available_height() - GAP) / 2.0;
-    section(
+    let _ = section(
         ui,
         "preview",
         &format!("sample at max_width {}", config.max_width),
@@ -355,7 +361,7 @@ fn panes(state: &mut State, ui: &mut Ui) {
         .show(ui, |ui| preview(&config, ui));
     ui.add_space(GAP);
     let note = if state.doc.is_dirty() { "unsaved" } else { "" };
-    section(ui, "file", note, p.accent);
+    let file_label = section(ui, "file", note, p.accent);
     egui::ScrollArea::vertical()
         .id_salt("file")
         .auto_shrink([false, false])
@@ -365,14 +371,16 @@ fn panes(state: &mut State, ui: &mut Ui) {
                 let job = highlight::layout(text.as_str(), font.clone(), wrap_width);
                 ui.fonts_mut(|f| f.layout_job(job))
             };
-            let editor = ui.add(
-                TextEdit::multiline(&mut state.doc.text)
-                    .code_editor()
-                    .desired_width(f32::INFINITY)
-                    .desired_rows(6)
-                    .frame(egui::Frame::NONE)
-                    .layouter(&mut layouter),
-            );
+            let editor = ui
+                .add(
+                    TextEdit::multiline(&mut state.doc.text)
+                        .code_editor()
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(6)
+                        .frame(egui::Frame::NONE)
+                        .layouter(&mut layouter),
+                )
+                .labelled_by(file_label.id);
             if editor.changed() {
                 state.doc.reparse();
             }
@@ -441,7 +449,7 @@ fn status_bar(ui: &mut Ui) -> Option<Command> {
 
 fn modal(id: &str, ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
     let p = &theme::P;
-    egui::Modal::new(egui::Id::new(id))
+    egui::Modal::new(egui::Id::unique(id))
         .frame(
             egui::Frame::NONE
                 .fill(p.surface)

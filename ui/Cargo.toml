@@ -2,7 +2,7 @@
 name = "fmtron-ui"
 version = "0.1.0"
 edition = "2024"
-# eframe 0.36 needs 1.95.
+# eframe 0.38 needs 1.95.
 rust-version = "1.95"
 description = "fmt.ron.ui: an editor for fmtron's fmt.ron configuration file"
 license = "MIT"
@@ -16,18 +16,18 @@ publish = false
 
 [dependencies]
 fmtron = { path = "..", default-features = false }
-eframe = { version = "0.36.2", default-features = false, features = ["glow", "default_fonts"] }
-egui = "0.36.2"
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts"] }
+egui = "0.38.1"
 # File dialogs; on wasm32 it wraps the browser's picker and download.
-rfd = "0.17.2"
+rfd = "0.18.0"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-eframe = { version = "0.36.2", default-features = false, features = ["x11", "wayland"] }
+eframe = { version = "0.38.1", default-features = false, features = ["x11", "wayland"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # Pinned exactly: the wasm-bindgen CLI that generates the glue (see
 # .github/workflows/pages.yml) must have the same version as wasm/Cargo.toml.
-wasm-bindgen = "=0.2.129"
+wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
   "Window",
@@ -45,4 +45,4 @@ strip = "symbols"
 
 [dev-dependencies]
 # Drives the app offscreen with simulated keys; see app.rs's tests.
-egui_kittest = { version = "0.36.2", default-features = false, features = ["eframe"] }
+egui_kittest = { version = "0.38.1", default-features = false, features = ["eframe"] }
